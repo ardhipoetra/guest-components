@@ -35,9 +35,10 @@ env_logger = "0.11.6"
 hex = "0.4.3"
 hmac = "0.12.1"
 jwt-simple = { version = "0.12", default-features = false, features = ["pure-rust"] }
-kbs-types = "0.7.0"
+# kbs-types = "0.7.0"
+kbs-types = { path = "../kbs-types" }
 log = "0.4.22"
-nix = "0.29"
+nix = "0.24.3"
 openssl = "0.10"
 prost = "0.13"
 protobuf = "3.5.1"

@@ -1131,7 +1131,7 @@ dependencies = [
  "image-rs",
  "kbs_protocol",
  "log",
- "nix 0.29.0",
+ "nix 0.24.3",
  "p12",
  "prost 0.13.4",
  "protobuf 3.5.1",
@@ -3002,7 +3002,7 @@ dependencies = [
  "krata-tokio-tar",
  "log",
  "loopdev",
- "nix 0.29.0",
+ "nix 0.24.3",
  "nydus-api",
  "nydus-service",
  "oci-client 0.14.0",
@@ -3347,8 +3347,6 @@ dependencies = [
 [[package]]
 name = "kbs-types"
 version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b6441ed73b0faa50707d4de41c6b45c76654b661b96aaf7b26a41331eedc0a5"
 dependencies = [
  "serde",
  "serde_json",
@@ -3368,6 +3366,7 @@ dependencies = [
  "jwt-simple",
  "kbs-types",
  "log",
+ "nix 0.24.3",
  "protobuf 3.5.1",
  "reqwest 0.12.9",
  "resource_uri",

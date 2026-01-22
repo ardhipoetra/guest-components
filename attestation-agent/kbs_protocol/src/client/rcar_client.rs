@@ -9,7 +9,7 @@ use anyhow::{bail, Context};
 use async_trait::async_trait;
 use crypto::HashAlgorithm;
 use kbs_types::{Attestation, Challenge, ErrorInformation, Request, Response, Tee};
-use log::{debug, warn};
+use log::{debug, info, warn};
 use resource_uri::ResourceUri;
 use serde::Deserialize;
 use serde_json::json;
@@ -24,6 +24,10 @@ use crate::{
     token_provider::Token,
     Error, Result,
 };
+
+use nix::{self, sys::stat::Mode};
+use std::fs::{self, File};
+use std::os::fd::FromRawFd;
 
 /// When executing get token, RCAR handshake should retry if failed to
 /// make the logic robust. This constant is the max retry times.
@@ -46,6 +50,12 @@ const DEFAULT_HASH_ALGORITHM: HashAlgorithm = HashAlgorithm::Sha384;
 struct AttestationResponseData {
     // Attestation token in JWT format
     token: String,
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, Debug)]
+pub struct SconeDiceInitGet {
+    pub pubkey: [u8; 32],
 }
 
 async fn get_request_extra_params() -> serde_json::Value {
@@ -190,11 +200,38 @@ impl KbsClient<Box<dyn EvidenceProvider>> {
 
         let algorithm = get_hash_algorithm(extra_params)?;
 
+        // do SCONE_IOC_DICE_INIT_GET
+        let mut args_init_get = SconeDiceInitGet {
+            pubkey: [0u8;32],
+        }; 
+
+        nix::ioctl_read!(sc_init_get, b'a', 17, SconeDiceInitGet);
+
+        let dev_file = nix::fcntl::open(
+            "/dev/scone_enclave", 
+            nix::fcntl::OFlag::O_RDONLY, 
+            Mode::all()
+        ).expect("Failed to open device");
+
+        unsafe {
+            match sc_init_get(dev_file, &mut args_init_get) {
+                Ok(_) => warn!("Success! Pubkey: {:?}", args_init_get.pubkey),
+                Err(e) => warn!("Error: {}", e),
+            }
+        }
+        // end SCONE_IOC_DICE_INIT_GET
+
+        fn bytes_to_hex(bytes: &[u8]) -> String {
+            bytes.iter().map(|b| format!("{:02x}", b)).collect()
+        }
+
         let tee_pubkey = self.tee_key.export_pubkey()?;
         let runtime_data = json!({
             "tee-pubkey": tee_pubkey,
             "nonce": challenge.nonce,
+            "diceinit": bytes_to_hex(&args_init_get.pubkey),
         });
+        debug!("runtime_data before serialization: {runtime_data}");
         let runtime_data =
             serde_json::to_string(&runtime_data).context("serialize runtime data failed")?;
         let evidence = self
@@ -206,9 +243,10 @@ impl KbsClient<Box<dyn EvidenceProvider>> {
         let attest = Attestation {
             tee_pubkey,
             tee_evidence: serde_json::from_str(&evidence)?, // TODO: change attesters to return Value?
+            diceinit: bytes_to_hex(&args_init_get.pubkey),
         };
 
-        debug!("send attest request.");
+        debug!("send attest request {:?}.", attest);
         let attest_response = self
             .http_client
             .post(attest_endpoint)
@@ -248,6 +286,7 @@ impl KbsClient<Box<dyn EvidenceProvider>> {
         algorithm: HashAlgorithm,
     ) -> Result<Vec<u8>> {
         debug!("Hashing {tee:?} runtime data using nonce {nonce} and algorithm {algorithm:?}");
+        debug!("Runtime data before hashing: {runtime_data}");
 
         let hashed_data = match tee {
             // IBM SE uses nonce as runtime_data to pass attestation_request
