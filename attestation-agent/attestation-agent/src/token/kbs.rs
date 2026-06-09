@@ -38,6 +38,7 @@ impl GetToken for KbsTokenGetter {
         let mut client = builder.build()?;
 
         let (token, tee_keypair) = client.get_token().await?;
+
         let message = Message {
             token: token.content,
             tee_keypair: tee_keypair.to_pkcs1_pem()?.to_string(),

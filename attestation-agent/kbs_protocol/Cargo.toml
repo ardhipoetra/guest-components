@@ -15,6 +15,7 @@ crypto = { path = "../deps/crypto", default-features = false }
 env_logger = { workspace = true, optional = true }
 jwt-simple.workspace = true
 kbs-types.workspace = true
+nix.workspace = true
 log.workspace = true
 protobuf = { workspace = true, optional = true}
 reqwest = { workspace = true, features = ["cookies", "json"], optional = true }
